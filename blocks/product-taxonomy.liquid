@@ -1,0 +1,217 @@
+{% doc %}
+  Renders the parent product's type and tags as a compact labelled list.
+  Each value can link to a page listing matching products.
+  Renders nothing when the product has no type and no tags to show.
+
+  @example
+  {% content_for 'block', type: 'product-taxonomy', id: 'product-taxonomy' %}
+{% enddoc %}
+
+{%- liquid
+  assign block_settings = block.settings
+  assign product_resource = closest.product
+
+  assign show_type = false
+  if block_settings.show_type and product_resource.type != blank
+    assign show_type = true
+  endif
+
+  assign show_tags = false
+  if block_settings.show_tags and product_resource.tags.size > 0
+    assign show_tags = true
+  endif
+-%}
+
+{%- if show_type or show_tags -%}
+  <dl
+    class="product-taxonomy spacing-style"
+    style="{% render 'spacing-style', settings: block_settings %}"
+    {{ block.shopify_attributes }}
+  >
+    {%- if show_type -%}
+      <div class="product-taxonomy__row">
+        <dt class="product-taxonomy__label">{{ 'products.product.product_type' | t }}</dt>
+        <dd class="product-taxonomy__values">
+          {%- if block_settings.enable_links -%}
+            <a class="product-taxonomy__chip" href="{{ product_resource.type | url_for_type }}">
+              {{- product_resource.type | escape -}}
+            </a>
+          {%- else -%}
+            <span class="product-taxonomy__chip">{{ product_resource.type | escape }}</span>
+          {%- endif -%}
+        </dd>
+      </div>
+    {%- endif -%}
+
+    {%- if show_tags -%}
+      <div class="product-taxonomy__row">
+        <dt class="product-taxonomy__label">{{ 'products.product.product_tags' | t }}</dt>
+        <dd class="product-taxonomy__values">
+          {%- for tag in product_resource.tags -%}
+            {%- if block_settings.enable_links -%}
+              <a
+                class="product-taxonomy__chip"
+                href="{{ routes.collections_url }}/all/{{ tag | handleize }}"
+              >
+                {{- tag | escape -}}
+              </a>
+            {%- else -%}
+              <span class="product-taxonomy__chip">{{ tag | escape }}</span>
+            {%- endif -%}
+          {%- endfor -%}
+        </dd>
+      </div>
+    {%- endif -%}
+  </dl>
+{%- endif -%}
+
+{% stylesheet %}
+  .product-taxonomy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-xs);
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: var(--font-paragraph--line-height);
+  }
+
+  .product-taxonomy__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--gap-xs);
+    min-width: 0;
+  }
+
+  .product-taxonomy__label {
+    flex: 0 0 auto;
+    min-width: 3.5em;
+    color: rgb(var(--color-foreground-rgb) / var(--opacity-60));
+  }
+
+  .product-taxonomy__label::after {
+    content: ':';
+  }
+
+  .product-taxonomy__values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2xs);
+    min-width: 0;
+    margin: 0;
+  }
+
+  .product-taxonomy__chip {
+    display: inline-block;
+    max-width: 100%;
+    padding-block: 0.15em;
+    padding-inline: 0.6em;
+    border: 1px solid rgb(var(--color-foreground-rgb) / var(--opacity-15));
+    border-radius: var(--style-border-radius-pills);
+    background-color: rgb(var(--color-foreground-rgb) / var(--opacity-5));
+    color: var(--color-foreground);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    transition: border-color var(--animation-speed-fast) var(--animation-easing),
+      background-color var(--animation-speed-fast) var(--animation-easing);
+  }
+
+  a.product-taxonomy__chip:hover {
+    border-color: rgb(var(--color-foreground-rgb) / var(--opacity-40));
+    background-color: rgb(var(--color-foreground-rgb) / var(--opacity-10));
+  }
+
+  a.product-taxonomy__chip:focus-visible {
+    outline: var(--focus-outline-width, 2px) solid currentcolor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .product-taxonomy__chip {
+      transition: none;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:names.product_taxonomy",
+  "tag": null,
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "t:content.resource_reference_product_taxonomy"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_type",
+      "label": "t:settings.show_product_type",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_tags",
+      "label": "t:settings.show_product_tags",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_links",
+      "label": "t:settings.link_type_and_tags",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "t:content.padding"
+    },
+    {
+      "type": "range",
+      "id": "padding-block-start",
+      "label": "t:settings.top",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-block-end",
+      "label": "t:settings.bottom",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-inline-start",
+      "label": "t:settings.left",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-inline-end",
+      "label": "t:settings.right",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:names.product_taxonomy",
+      "category": "t:categories.product"
+    }
+  ]
+}
+{% endschema %}

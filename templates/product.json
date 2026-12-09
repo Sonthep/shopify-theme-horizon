@@ -9,6 +9,16 @@
  */
 {
   "sections": {
+    "product_breadcrumb_Bc01": {
+      "type": "product-breadcrumb",
+      "settings": {
+        "show_product_title": false,
+        "section_width": "page-width",
+        "color_scheme": "",
+        "padding-block-start": 16,
+        "padding-block-end": 8
+      }
+    },
     "main": {
       "type": "product-information",
       "blocks": {
@@ -1640,6 +1650,7 @@
     }
   },
   "order": [
+    "product_breadcrumb_Bc01",
     "main",
     "section_44NkwB",
     "product_recommendations_qggXJq"

@@ -29,6 +29,7 @@
     "slider_label": "แถบเลื่อน"
   },
   "accessibility": {
+    "breadcrumb": "เส้นทางนำทาง",
     "play_model": "เล่นโมเดล 3 มิติ",
     "play_video": "เล่นวิดีโอ",
     "unit_price": "ราคาต่อหน่วย",
@@ -443,6 +444,9 @@
       "quantity_maximum": "จำนวนสูงสุดคือ {{ maximum }}",
       "in_cart": "ในตะกร้าสินค้า",
       "default_title": "ชื่อเริ่มต้น",
+      "product_type": "ประเภท",
+      "product_tags": "แท็ก",
+      "breadcrumb_home": "หน้าแรก",
       "sticky_add_to_cart": "แถบเพิ่มลงในตะกร้าสินค้าแบบด่วน"
     }
   },

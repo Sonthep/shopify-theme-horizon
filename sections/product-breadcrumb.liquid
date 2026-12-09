@@ -1,0 +1,231 @@
+{% comment %}
+  Section contract.
+  Breadcrumb trail for the product page: Home › product type › first tag › product.
+  Each level renders only when the product has a value for it.
+  @example
+  <!-- Add "Product breadcrumb" above Product information in the product template -->
+{% endcomment %}
+
+{%- liquid
+  assign product_resource = closest.product
+  assign crumb_type = product_resource.type
+  assign crumb_tag = product_resource.tags | first
+
+  if crumb_type != blank
+    assign crumb_type_url = crumb_type | url_for_type
+  endif
+
+  # Shopify returns tags alphabetically; the first one stands in for the sub-category.
+  if crumb_tag != blank
+    assign crumb_tag_handle = crumb_tag | handleize
+  endif
+
+  assign crumb_position = 1
+-%}
+
+<div class="section-background color-{{ section.settings.color_scheme }}"></div>
+<div
+  class="product-breadcrumb section section--{{ section.settings.section_width }} spacing-style color-{{ section.settings.color_scheme }}"
+  style="{% render 'spacing-style', settings: section.settings %}"
+>
+  <nav class="product-breadcrumb__nav" aria-label="{{ 'accessibility.breadcrumb' | t }}">
+    <ol class="product-breadcrumb__list">
+      <li class="product-breadcrumb__item">
+        <a class="product-breadcrumb__link" href="{{ routes.root_url }}">
+          {{- 'products.product.breadcrumb_home' | t -}}
+        </a>
+      </li>
+
+      {%- if crumb_type != blank -%}
+        <li class="product-breadcrumb__item">
+          <a class="product-breadcrumb__link" href="{{ crumb_type_url }}">{{ crumb_type | escape }}</a>
+        </li>
+      {%- endif -%}
+
+      {%- if crumb_tag != blank -%}
+        <li class="product-breadcrumb__item">
+          <a
+            class="product-breadcrumb__link"
+            href="{{ routes.collections_url }}/all/{{ crumb_tag_handle }}"
+          >
+            {{- crumb_tag | escape -}}
+          </a>
+        </li>
+      {%- endif -%}
+
+      {%- if section.settings.show_product_title -%}
+        <li class="product-breadcrumb__item">
+          <span class="product-breadcrumb__current" aria-current="page">
+            {{- product_resource.title | escape -}}
+          </span>
+        </li>
+      {%- endif -%}
+    </ol>
+  </nav>
+</div>
+
+<script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": {{ 'products.product.breadcrumb_home' | t | json }},
+        "item": {{ request.origin | append: routes.root_url | json }}
+      }
+      {%- if crumb_type != blank -%}
+        {%- assign crumb_position = crumb_position | plus: 1 -%}
+        ,{
+          "@type": "ListItem",
+          "position": {{ crumb_position }},
+          "name": {{ crumb_type | json }},
+          "item": {{ request.origin | append: crumb_type_url | json }}
+        }
+      {%- endif -%}
+      {%- if crumb_tag != blank -%}
+        {%- assign crumb_position = crumb_position | plus: 1 -%}
+        ,{
+          "@type": "ListItem",
+          "position": {{ crumb_position }},
+          "name": {{ crumb_tag | json }},
+          "item": {{ request.origin | append: routes.collections_url | append: '/all/' | append: crumb_tag_handle | json }}
+        }
+      {%- endif -%}
+      {%- assign crumb_position = crumb_position | plus: 1 -%}
+      ,{
+        "@type": "ListItem",
+        "position": {{ crumb_position }},
+        "name": {{ product_resource.title | json }},
+        "item": {{ request.origin | append: product_resource.url | json }}
+      }
+    ]
+  }
+</script>
+
+{% stylesheet %}
+  .product-breadcrumb {
+    min-width: 0;
+  }
+
+  .product-breadcrumb__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-2xs) 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-paragraph-small--size, 0.8125rem);
+    line-height: var(--font-paragraph--line-height);
+    color: rgb(var(--color-foreground-rgb) / var(--opacity-subdued-text));
+  }
+
+  .product-breadcrumb__item {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .product-breadcrumb__item + .product-breadcrumb__item::before {
+    content: '›';
+    padding-inline: 0.5em;
+    color: rgb(var(--color-foreground-rgb) / var(--opacity-40));
+  }
+
+  .product-breadcrumb__item + .product-breadcrumb__item:dir(rtl)::before {
+    content: '‹';
+  }
+
+  .product-breadcrumb__link {
+    color: inherit;
+    text-decoration: none;
+    transition: color var(--animation-speed-fast) var(--animation-easing);
+  }
+
+  .product-breadcrumb__link:hover {
+    color: var(--color-foreground);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .product-breadcrumb__current {
+    color: var(--color-foreground);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .product-breadcrumb__link {
+      transition: none;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:names.product_breadcrumb",
+  "enabled_on": {
+    "templates": ["product"]
+  },
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "show_product_title",
+      "label": "t:settings.show_product_title",
+      "default": false
+    },
+    {
+      "type": "select",
+      "id": "section_width",
+      "label": "t:settings.width",
+      "options": [
+        {
+          "value": "page-width",
+          "label": "t:options.page"
+        },
+        {
+          "value": "full-width",
+          "label": "t:options.full"
+        }
+      ],
+      "default": "page-width"
+    },
+    {
+      "type": "color_scheme",
+      "id": "color_scheme",
+      "label": "t:settings.color_scheme",
+      "default": "scheme-1"
+    },
+    {
+      "type": "header",
+      "content": "t:content.padding"
+    },
+    {
+      "type": "range",
+      "id": "padding-block-start",
+      "label": "t:settings.top",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "padding-block-end",
+      "label": "t:settings.bottom",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 8
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:names.product_breadcrumb"
+    }
+  ]
+}
+{% endschema %}
