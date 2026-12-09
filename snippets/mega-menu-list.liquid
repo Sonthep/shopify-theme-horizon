@@ -583,6 +583,53 @@
     color: #555;
   }
 
+  /* Fit the menu to the viewport and scroll each column on its own, so the category
+     list and product preview stay in view instead of the whole panel scrolling away. */
+  @media screen and (min-width: 990px) {
+    .mega-menu-3panel__layout {
+      --mega-menu-3panel-height: min(
+        620px,
+        calc(
+          80vh - var(--header-height, 0px) - var(--submenu-padding-block-start, 0px) -
+            var(--submenu-padding-block-end, 0px) - 2px
+        )
+      );
+
+      height: max(320px, var(--mega-menu-3panel-height));
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .mega-menu-3panel__panel-grid {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .mega-menu-3panel__sidebar,
+    .mega-menu-3panel__subcategories,
+    .mega-menu-3panel__preview {
+      max-height: none;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+
+    .mega-menu-3panel__content,
+    .mega-menu-3panel__panel.is-active,
+    .mega-menu-3panel__panel-grid {
+      height: 100%;
+      min-height: 0;
+    }
+
+    .mega-menu-3panel__content {
+      overflow: hidden;
+    }
+
+    .mega-menu-3panel__subcategories,
+    .mega-menu-3panel__preview {
+      min-height: 0;
+    }
+  }
+
   @media screen and (max-width: 1200px) {
     .mega-menu-3panel__layout {
       grid-template-columns: 280px minmax(0, 1fr);

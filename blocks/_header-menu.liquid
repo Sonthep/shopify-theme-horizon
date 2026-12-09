@@ -483,6 +483,8 @@
     max-height: calc(80vh - var(--header-height));
     overflow-y: auto;
     overflow-x: hidden;
+    /* Keep wheel scrolling inside the open menu from scrolling the page behind it */
+    overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--color-foreground-rgb) / var(--opacity-40)) transparent;
   }
