@@ -54,6 +54,7 @@
         "menu_position": "center",
         "menu_row": "bottom",
         "customer_account_menu": "customer-account-main-menu",
+        "scan_link": "shopify://pages/scan-to-shop",
         "show_search": true,
         "search_position": "right",
         "search_row": "top",

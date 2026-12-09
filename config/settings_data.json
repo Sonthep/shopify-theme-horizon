@@ -62,6 +62,9 @@
     "cart_price_font": "secondary",
     "show_cart_note": false,
     "show_add_discount_code": true,
+    "cart_quote_enabled": true,
+    "cart_quote_replace_checkout": true,
+    "cart_quote_payment_term": "BANK TRANSFER",
     "drawer_drop_shadow": true,
     "icon_stroke": "default",
     "input_border_width": 1,
@@ -88,8 +91,6 @@
         "settings": {
           "greeting_message": "",
           "button_color": "#2b7455",
-          "secondary_color": "#ffffff",
-          "ternary_color": "#6a6a6a",
           "button_icon": "chat_bubble",
           "button_text": "no_text",
           "button_horizontal_position": "bottom_right",
