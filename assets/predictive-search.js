@@ -48,6 +48,8 @@ class PredictiveSearchComponent extends Component {
       this.#showResetButton();
     }
 
+    this.#syncResultsLayout();
+
     if (dialog) {
       document.addEventListener('keydown', this.#handleKeyboardShortcut, { signal });
       dialog.addEventListener(DialogCloseEvent.eventName, this.#handleDialogClose, { signal });
@@ -60,6 +62,55 @@ class PredictiveSearchComponent extends Component {
       requestIdleCallback(() => {
         this.#loadEmptyState();
       });
+    }
+  }
+
+  static #RESULTS_LAYOUT_KEY = 'predictive-search-results-layout';
+
+  /**
+   * Switches the product results between list rows and a grid, and remembers the choice.
+   * @param {MouseEvent} event - The click on a layout toggle button
+   */
+  setResultsLayout(event) {
+    // The framework points `target` at the element that declares on:click.
+    const button = event.target instanceof HTMLElement ? event.target : null;
+    const layout = button?.dataset.layout === 'list' ? 'list' : 'grid';
+
+    try {
+      localStorage.setItem(PredictiveSearchComponent.#RESULTS_LAYOUT_KEY, layout);
+    } catch {
+      // Storage can be unavailable (private mode); the layout still applies for this page.
+    }
+
+    this.#syncResultsLayout(layout);
+  }
+
+  /**
+   * Keeps Enter and Space on a layout toggle button from reaching the form's result navigation.
+   * The framework routes a keydown only to the closest `on:keydown` owner.
+   * @param {KeyboardEvent} _event
+   */
+  keepLayoutToggleKeys = (_event) => {};
+
+  /**
+   * Applies the saved results layout to this component and the toggle buttons in the current results.
+   * @param {string} [layout] - The layout to apply, defaults to the saved one
+   */
+  #syncResultsLayout(layout) {
+    if (!layout) {
+      try {
+        layout = localStorage.getItem(PredictiveSearchComponent.#RESULTS_LAYOUT_KEY) ?? 'grid';
+      } catch {
+        layout = this.dataset.resultsLayout ?? 'grid';
+      }
+    }
+    if (layout !== 'list') layout = 'grid';
+
+    this.dataset.resultsLayout = layout;
+
+    for (const button of this.querySelectorAll('.predictive-search-layout-toggle__button')) {
+      if (!(button instanceof HTMLElement)) continue;
+      button.setAttribute('aria-pressed', String(button.dataset.layout === layout));
     }
   }
 
@@ -335,15 +386,19 @@ class PredictiveSearchComponent extends Component {
     url.searchParams.set('resources[options][fields]', 'title,variants.title,variants.sku,tag');
 
     const { predictiveSearchResults } = this.refs;
+    const tierOneProductsRequest = this.#getTierOneProductsList(searchTerm);
 
     sectionRenderer
       .getSectionHTML(this.dataset.sectionId, false, url)
-      .then((resultsMarkup) => {
+      .then(async (resultsMarkup) => {
         if (!resultsMarkup) return;
+
+        const tierOneProductsList = await tierOneProductsRequest;
 
         if (abortController.signal.aborted) return;
 
-        morph(predictiveSearchResults, resultsMarkup);
+        morph(predictiveSearchResults, this.#withTierOneProducts(resultsMarkup, tierOneProductsList));
+        this.#syncResultsLayout();
 
         this.#resetScrollPositions();
       })
@@ -369,6 +424,72 @@ class PredictiveSearchComponent extends Component {
   }
 
   /**
+   * Predictive search returns at most 10 products, so tier-one products (SKU codes like SIR1-, PIM1-)
+   * that only match by SKU can rank outside them. Fetch the products list through the regular /search
+   * endpoint, which returns more matches, and keep it only when it leads with a tier-one product.
+   * @param {string} searchTerm - The term to search for
+   * @returns {Promise<Element | null>} The products list element, or null when it has no tier-one product.
+   */
+  async #getTierOneProductsList(searchTerm) {
+    if (!this.dataset.sectionId) return null;
+
+    try {
+      const markup = await sectionRenderer.getSectionHTML(this.dataset.sectionId, false, this.#productSearchUrl(searchTerm));
+      const productsList = new DOMParser()
+        .parseFromString(markup, 'text/html')
+        .querySelector('#predictive-search-products');
+
+      return productsList?.querySelector('.predictive-search-results__card')?.matches('[data-tier-one], [data-sku-match]')
+        ? productsList
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Builds a /search URL that finds products the way predictive search does: as-you-type, including by SKU.
+   * @param {string} searchTerm - The term to search for
+   * @returns {URL}
+   */
+  #productSearchUrl(searchTerm) {
+    const url = new URL(Theme.routes.search_url, location.origin);
+    url.searchParams.set('q', searchTerm);
+    url.searchParams.set('type', 'product');
+    url.searchParams.set('options[prefix]', 'last');
+    url.searchParams.set('options[fields]', 'title,variants.title,variants.sku,tag');
+    return url;
+  }
+
+  /**
+   * Swap the products list in the predictive search markup for the tier-one-first list, when there is one.
+   * @param {string} resultsMarkup - The predictive search section markup
+   * @param {Element | null} tierOneProductsList - The list from #getTierOneProductsList
+   * @returns {string | Node} The markup to morph into the results container
+   */
+  #withTierOneProducts(resultsMarkup, tierOneProductsList) {
+    if (!tierOneProductsList) return resultsMarkup;
+
+    const results = new DOMParser().parseFromString(resultsMarkup, 'text/html').body.firstElementChild;
+    if (!results) return resultsMarkup;
+
+    const productsList = results.querySelector('#predictive-search-products');
+    if (productsList) {
+      productsList.replaceWith(tierOneProductsList);
+    } else {
+      results.querySelector('[data-search-results] > p.predictive-search-results__no-results')?.remove();
+      const queries = results.querySelector('.predictive-search-results__wrapper-queries');
+      if (queries) {
+        queries.after(tierOneProductsList);
+      } else {
+        results.querySelector('[data-search-results]')?.prepend(tierOneProductsList);
+      }
+    }
+
+    return results;
+  }
+
+  /**
    * Fallback for locales where the predictive search AJAX endpoint rejects the request:
    * fetch the same predictive-search section through the regular /search endpoint, which
    * doesn't have this locale restriction (mirrors #getRecentlyViewedProductsMarkup below).
@@ -379,16 +500,14 @@ class PredictiveSearchComponent extends Component {
     if (!this.dataset.sectionId) return;
 
     const { predictiveSearchResults } = this.refs;
-    const url = new URL(Theme.routes.search_url, location.origin);
-    url.searchParams.set('q', searchTerm);
-    url.searchParams.set('resources[type]', 'product');
 
     try {
-      const resultsMarkup = await sectionRenderer.getSectionHTML(this.dataset.sectionId, false, url);
+      const resultsMarkup = await sectionRenderer.getSectionHTML(this.dataset.sectionId, false, this.#productSearchUrl(searchTerm));
       if (!resultsMarkup) return;
       if (abortController.signal.aborted) return;
 
       morph(predictiveSearchResults, resultsMarkup);
+      this.#syncResultsLayout();
       this.#resetScrollPositions();
     } catch (error) {
       if (abortController.signal.aborted) return;

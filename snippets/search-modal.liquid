@@ -39,6 +39,7 @@
       class="predictive-search color-{{ settings.popover_color_scheme }}{% if class != blank %} {{ class | strip }}{% endif %}"
       style="--product-corner-radius: {{ settings.product_corner_radius | default: 8 | append: 'px' }}; --card-corner-radius: {{ settings.card_corner_radius | default: 8 | append: 'px' }};{% if settings.card_title_case == 'uppercase' %} --title-case: uppercase;{% endif %}"
       data-section-id="predictive-search"
+      data-results-layout="grid"
       data-testid="{{ 'search-component--modal' }}"
       role="search"
       aria-label="{{ 'content.search_input_label' | t }}"
@@ -157,6 +158,8 @@
 
     @media screen and (min-width: 750px) {
       width: var(--modal-width);
+      /* Wide enough for search result rows to show full part names next to price and add to cart. */
+      max-width: min(52rem, var(--modal-width));
       margin-block-start: var(--modal-top-margin);
       overflow: hidden;
     }
@@ -234,25 +237,13 @@
     z-index: var(--layer-heightened);
   }
 
+  /* A solid bar under the results, so the button never covers a result row. */
   .predictive-search-form__footer {
     display: none;
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-
-    @media screen and (min-width: 750px) {
-      --to-top-gradient-background: linear-gradient(
-        to top,
-        rgb(var(--color-background-rgb) / var(--opacity-90)),
-        rgb(var(--color-background-rgb) / var(--opacity-80)),
-        rgb(var(--color-background-rgb) / var(--opacity-40)),
-        transparent
-      );
-
-      padding-block: var(--padding-xs) var(--padding-lg);
-      background-image: var(--to-top-gradient-background);
-    }
+    flex: 0 0 auto;
+    padding-block: var(--padding-sm);
+    border-block-start: var(--border-width-sm) solid var(--color-border);
+    background-color: var(--color-background);
   }
 
   predictive-search-component:has([data-search-results]):not(:has(.predictive-search-results__no-results))
@@ -267,6 +258,9 @@
   }
 
   .predictive-search-form__content {
+    /* Shrinks inside the capped wrapper so the footer bar stays visible. */
+    flex: 1 1 auto;
+    min-height: 0;
     max-height: 50dvh;
     overflow-y: auto;
     background-color: var(--color-background);
@@ -301,12 +295,6 @@
     @media screen and (min-width: 750px) {
       max-height: var(--modal-max-height);
     }
-  }
-
-  /* Add new rule to apply bottom padding only when search button exists */
-  .predictive-search-form__content-wrapper:has([data-search-results]):not(:has(.predictive-search-results__no-results))
-    > .predictive-search-form__content {
-    padding-block-end: var(--padding-6xl);
   }
 
   .predictive-search-form__header-inner {

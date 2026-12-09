@@ -80,7 +80,7 @@
             {%- liquid
               assign title = 'content.search_results_resource_products' | t
               assign products = predictive_search.resources.products
-              render 'predictive-search-products-list', title: title, products: products
+              render 'predictive-search-products-list', title: title, products: products, prioritize_tier_one: true, terms: predictive_search.terms, rows: true
             -%}
           {% endif %}
 
@@ -131,10 +131,13 @@
           predictive_search.resources.products normally would.
         {% endcomment %}
         {%- if search_results_count > 0 -%}
-          {% liquid
-            assign title = 'content.search_results_resource_products' | t
-            render 'predictive-search-products-list', title: title, products: search.results, limit: 8
-          %}
+          {% comment %} Paginate by 50 so tier-one products further down the matches can be listed first. {% endcomment %}
+          {% paginate search.results by 50 %}
+            {% liquid
+              assign title = 'content.search_results_resource_products' | t
+              render 'predictive-search-products-list', title: title, products: search.results, limit: 8, prioritize_tier_one: true, terms: search.terms, rows: true
+            %}
+          {% endpaginate %}
         {%- else -%}
           <p class="predictive-search-results__no-results">
             {{ 'content.search_results_no_results' | t: terms: search.terms }}

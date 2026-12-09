@@ -1,0 +1,276 @@
+{%- doc -%}
+  Renders one predictive search product as a compact row: thumbnail, full title, SKU, price
+  and the add-to-cart button. Used for search results, where shoppers compare part names and codes.
+  The layout toggle can show the same markup as a grid card, so image `sizes` covers the larger grid
+  thumbnail (about 200px wide) instead of the 88px row thumbnail.
+
+  @param {product} product - The product to render
+  @param {boolean} [is_tier_one] - Marks products whose SKU code ends in "1" for assets/predictive-search.js
+  @param {boolean} [is_sku_match] - Marks products whose SKU matches the search term for assets/predictive-search.js
+
+  @example
+  {% render 'predictive-search-product-row', product: product, is_tier_one: true, is_sku_match: false %}
+{%- enddoc -%}
+
+{%- liquid
+  assign variant = product.selected_or_first_available_variant
+  assign image = product.featured_media.preview_image
+-%}
+
+<li
+  class="predictive-search-results__card predictive-search-results__card--product predictive-search-row"
+  ref="resultsItems[]"
+  {% if is_tier_one %}
+    data-tier-one
+  {% endif %}
+  {% if is_sku_match %}
+    data-sku-match
+  {% endif %}
+>
+  <a
+    class="predictive-search-row__link"
+    href="{{ product.url }}"
+  >
+    <span class="predictive-search-row__media">
+      {%- if image -%}
+        {{
+          image
+          | image_url: width: 480
+          | image_tag: widths: '180, 240, 360, 480', sizes: '(min-width: 750px) 200px, 45vw', loading: 'lazy', alt: '', class: 'predictive-search-row__image'
+        }}
+      {%- endif -%}
+    </span>
+    <span class="predictive-search-row__text">
+      <span class="predictive-search-row__title">{{ product.title | escape }}</span>
+      {%- if variant.sku != blank -%}
+        <span class="predictive-search-row__sku">{{ variant.sku | escape }}</span>
+      {%- endif -%}
+    </span>
+    <span class="predictive-search-row__price">
+      {% render 'price', product_resource: product, show_unit_price: true %}
+    </span>
+  </a>
+  {% render 'predictive-search-add-to-cart', product: product %}
+</li>
+
+{% stylesheet %}
+  /* Doubled class outranks the shared results grid in predictive-search-resource-carousel. */
+  .predictive-search-results__wrapper-products.predictive-search-results__wrapper-products--rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .predictive-search-row.predictive-search-results__card {
+    --predictive-search-row-media-size: 88px;
+
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--gap-sm);
+    padding: var(--padding-xs) var(--padding-sm);
+    margin: 0;
+    border: 0;
+    border-block-end: var(--border-width-sm) solid var(--color-border);
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+
+    &:last-child {
+      border-block-end: 0;
+    }
+
+    /* Rows replace the shared card lift and shadow with a tint, and keep their box so the list does not shift. */
+    &:hover,
+    &:is([aria-selected='true'].keyboard-focus, :focus-visible, :has(.predictive-search-row__link:focus-visible)) {
+      padding: var(--padding-xs) var(--padding-sm);
+      margin: 0;
+      border-radius: 0;
+      outline: none;
+      transform: none;
+      box-shadow: none;
+      background-color: rgb(var(--color-foreground-rgb) / var(--opacity-5));
+    }
+
+    &:is([aria-selected='true'].keyboard-focus, :has(.predictive-search-row__link:focus-visible)) {
+      outline: var(--focus-outline-width) solid var(--color-primary);
+      outline-offset: calc(var(--focus-outline-width) * -1);
+    }
+  }
+
+  .predictive-search-row__link {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--gap-md);
+    min-width: 0;
+    color: var(--color-foreground);
+    text-decoration: none;
+  }
+
+  .predictive-search-row__media {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--predictive-search-row-media-size);
+    block-size: var(--predictive-search-row-media-size);
+    overflow: hidden;
+    border-radius: calc(var(--product-corner-radius) / 2);
+    background-color: rgb(var(--color-foreground-rgb) / var(--opacity-5));
+  }
+
+  .predictive-search-row__media:has(.predictive-search-row__image) {
+    background-color: transparent;
+  }
+
+  /* Part photos sit on wide white margins, so a slight zoom lets the part fill the thumbnail. */
+  .predictive-search-row__image {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+    transform: scale(1.15);
+  }
+
+  .predictive-search-row__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--gap-3xs, 2px);
+    min-width: 0;
+  }
+
+  .predictive-search-row__title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: var(--font-size--body-md);
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .predictive-search-row__sku {
+    font-size: var(--font-size--body-sm);
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--color-foreground-rgb) / var(--opacity-subdued-text));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .predictive-search-row__price {
+    flex: 0 0 auto;
+    font-size: var(--font-size--body-sm);
+    text-align: end;
+
+    .price__sale:not(.price__hidden) {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+  }
+
+  .predictive-search-row .predictive-search-add {
+    flex: 0 0 auto;
+    padding: 0;
+  }
+
+  .predictive-search-row .predictive-search-add__button {
+    inline-size: auto;
+    min-block-size: 2.25rem;
+    white-space: nowrap;
+  }
+
+  /* Grid layout, chosen with the toggle in the products title (data-results-layout on predictive-search-component). */
+  [data-results-layout='grid'] .predictive-search-results__wrapper-products.predictive-search-results__wrapper-products--rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+    gap: var(--gap-md);
+  }
+
+  [data-results-layout='grid'] .predictive-search-row.predictive-search-results__card {
+    --predictive-search-row-media-size: 100%;
+
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--gap-sm);
+    padding: var(--padding-sm);
+    border: var(--border-width-sm) solid var(--color-border);
+    border-radius: var(--card-corner-radius);
+
+    &:hover,
+    &:is([aria-selected='true'].keyboard-focus, :focus-visible, :has(.predictive-search-row__link:focus-visible)) {
+      padding: var(--padding-sm);
+      border-radius: var(--card-corner-radius);
+    }
+
+    .predictive-search-row__link {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--gap-xs);
+    }
+
+    .predictive-search-row__media {
+      block-size: auto;
+      aspect-ratio: 1;
+    }
+
+    .predictive-search-row__price {
+      flex-basis: auto;
+      padding-inline-start: 0;
+      text-align: start;
+
+      .price__sale:not(.price__hidden) {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--gap-2xs);
+      }
+    }
+
+    .predictive-search-add {
+      margin-block-start: auto;
+    }
+
+    .predictive-search-add__button {
+      inline-size: 100%;
+    }
+  }
+
+  @media screen and (max-width: 749px) {
+    .predictive-search-row.predictive-search-results__card {
+      padding-inline: var(--padding-2xs);
+
+      &:hover,
+      &:is([aria-selected='true'].keyboard-focus, :focus-visible, :has(.predictive-search-row__link:focus-visible)) {
+        padding-inline: var(--padding-2xs);
+      }
+    }
+
+    .predictive-search-row.predictive-search-results__card {
+      --predictive-search-row-media-size: 72px;
+    }
+
+    .predictive-search-row__link {
+      flex-wrap: wrap;
+      row-gap: var(--gap-2xs);
+    }
+
+    /* Price moves under the title on narrow screens so the title keeps its width. */
+    .predictive-search-row__price {
+      flex-basis: 100%;
+      padding-inline-start: calc(var(--predictive-search-row-media-size) + var(--gap-md));
+      text-align: start;
+
+      .price__sale:not(.price__hidden) {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--gap-2xs);
+      }
+    }
+  }
+{% endstylesheet %}

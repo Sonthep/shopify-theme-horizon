@@ -5,6 +5,9 @@
   @param {object[]} products - array of products
   @param {string[]} [order_ids] - array of product ids
   @param {number} [limit] - limit of products to display
+  @param {boolean} [prioritize_tier_one] - list products whose SKU code ends in "1" (e.g. SIR1-, PIM1-) first
+  @param {string} [terms] - the search terms, used with prioritize_tier_one to list exact SKU matches first
+  @param {boolean} [rows] - render search results as compact rows instead of cards
   @param {string} [products_test_id] - a playwright test id, used to differentiate empty state from 'real' search results
 {%- enddoc -%}
 {%- liquid
@@ -87,29 +90,137 @@
   {% else %}
     <h4 class="predictive-search-results__title">
       {{ title }}
+      {%- if rows -%}
+        {%- # assets/predictive-search.js keeps aria-pressed in sync with the saved layout. -%}
+        <span
+          class="predictive-search-layout-toggle"
+          role="group"
+          aria-label="{{ 'content.search_results_layout_label' | t }}"
+        >
+          <button
+            type="button"
+            class="button-unstyled predictive-search-layout-toggle__button"
+            data-layout="list"
+            aria-pressed="false"
+            aria-label="{{ 'content.search_results_layout_list' | t }}"
+            on:click="/setResultsLayout"
+            on:keydown="/keepLayoutToggleKeys"
+          >
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+            >
+              <path d="M4 5.25h12M4 10h12M4 14.75h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="button-unstyled predictive-search-layout-toggle__button"
+            data-layout="grid"
+            aria-pressed="true"
+            aria-label="{{ 'content.search_results_layout_grid' | t }}"
+            on:click="/setResultsLayout"
+            on:keydown="/keepLayoutToggleKeys"
+          >
+            <span
+              class="svg-wrapper"
+              aria-hidden="true"
+            >
+              {{- 'icon-grid-default.svg' | inline_asset_content -}}
+            </span>
+          </button>
+        </span>
+      {%- endif -%}
     </h4>
     <ul
-      class="predictive-search-results__list predictive-search-results__wrapper-products list-unstyled"
+      class="predictive-search-results__list predictive-search-results__wrapper-products{% if rows %} predictive-search-results__wrapper-products--rows{% endif %} list-unstyled"
       role="listbox"
       aria-label="{{ title }}"
     >
       {% liquid
         assign limit = limit | default: 8
+        assign rendered_count = 0
+        assign passes = 1
+        if prioritize_tier_one
+          assign passes = 4
+          assign search_term = terms | default: '' | strip | downcase
+        endif
       %}
-      {% for product in products limit: limit %}
-        <li
-          class="predictive-search-results__card predictive-search-results__card--product"
-          ref="resultsItems[]"
-        >
-          {% render 'resource-card',
-            resource_type: 'product',
-            resource: product,
-            image_width: 500,
-            image_hover: true,
-            image_aspect_ratio: '4 / 5'
+      {% comment %}
+        With prioritize_tier_one, products render in four passes, keeping search order in each:
+        1. SKU matches the search term and the SKU code ends in "1" (SIR1-C4VV for "c4vv")
+        2. SKU matches the search term
+        3. SKU code ends in "1" (SIR1-..., PIM1-...)
+        4. Everything else
+        A SKU matches when it equals the term, with or without its code (SIR1-C4VV or C4VV).
+      {% endcomment %}
+      {% for pass in (1..passes) %}
+        {% for product in products %}
+          {% liquid
+            if rendered_count >= limit
+              break
+            endif
+
+            if prioritize_tier_one
+              assign sku = product.selected_or_first_available_variant.sku | default: '' | strip | downcase
+              assign sku_code = sku | split: '-' | first
+              assign sku_code_end = sku_code | slice: -1
+              assign sku_rest = sku | remove_first: sku_code | remove_first: '-'
+
+              assign is_tier_one = false
+              if sku contains '-' and sku_code_end == '1'
+                assign is_tier_one = true
+              endif
+
+              assign is_sku_match = false
+              if search_term != blank
+                if sku == search_term or sku_rest == search_term
+                  assign is_sku_match = true
+                endif
+              endif
+
+              assign rank = 4
+              if is_sku_match and is_tier_one
+                assign rank = 1
+              elsif is_sku_match
+                assign rank = 2
+              elsif is_tier_one
+                assign rank = 3
+              endif
+
+              if rank != pass
+                continue
+              endif
+            endif
+
+            assign rendered_count = rendered_count | plus: 1
+
+            if rows
+              render 'predictive-search-product-row', product: product, is_tier_one: is_tier_one, is_sku_match: is_sku_match
+              continue
+            endif
           %}
-          {% render 'predictive-search-add-to-cart', product: product %}
-        </li>
+          <li
+            class="predictive-search-results__card predictive-search-results__card--product"
+            ref="resultsItems[]"
+            {% if is_tier_one %}
+              data-tier-one
+            {% endif %}
+          >
+            {% render 'resource-card',
+              resource_type: 'product',
+              resource: product,
+              image_width: 500,
+              image_hover: true,
+              image_aspect_ratio: '4 / 5'
+            %}
+            {% render 'predictive-search-add-to-cart', product: product %}
+          </li>
+        {% endfor %}
       {% endfor %}
     </ul>
   {% endif %}
@@ -138,6 +249,42 @@
     transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1),
       transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     pointer-events: none;
+  }
+
+  .predictive-search-layout-toggle {
+    display: inline-flex;
+    gap: var(--gap-3xs, 2px);
+    margin-inline-start: auto;
+  }
+
+  .predictive-search-layout-toggle__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: var(--style-border-radius-inputs);
+    color: rgb(var(--color-foreground-rgb) / var(--opacity-subdued-text));
+    cursor: pointer;
+    transition: color var(--animation-speed-medium) var(--animation-easing),
+      background-color var(--animation-speed-medium) var(--animation-easing);
+
+    &:hover,
+    &[aria-pressed='true'] {
+      color: var(--color-foreground);
+      background-color: rgb(var(--color-foreground-rgb) / var(--opacity-8));
+    }
+
+    &:focus-visible {
+      outline: var(--focus-outline-width) solid var(--color-primary);
+      outline-offset: var(--focus-outline-offset);
+    }
+
+    svg,
+    .svg-wrapper {
+      inline-size: 20px;
+      block-size: 20px;
+    }
   }
 
   .predictive-search-results__clear.button-unstyled {
